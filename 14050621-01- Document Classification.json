@@ -1,0 +1,645 @@
+{
+  "name": "Document Classification",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "دریافت سند",
+        "formDescription": "سند خود را بارگذاری کنید",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "سندتو بارگذاری کن",
+              "fieldType": "file",
+              "fieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        16,
+        16
+      ],
+      "id": "6a72ac54-f4ad-4275-90d4-7ec4ba97d893",
+      "name": "On form submission",
+      "webhookId": "f1371665-8ff9-40df-836d-025300db0bf8"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.data[0].filename }}",
+                    "rightValue": ".pdf",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    },
+                    "id": "073c078d-5640-4482-b771-208ea71930ad"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "PDF"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "dde15816-b26d-4b8b-ad09-f2064df2a669",
+                    "leftValue": "={{ $json.data[0].filename }}",
+                    "rightValue": ".txt",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Text"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "4919485f-2355-4427-b7a5-fbe749b917e6",
+                    "leftValue": "={{ $json.data[0].mimetype }}",
+                    "rightValue": "image",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Image"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "09c8caa1-5775-4b97-8715-67ab345d8c11",
+                    "leftValue": "={{ $json.data[0].filename }}",
+                    "rightValue": ".xlsx",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Excel"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        208,
+        -16
+      ],
+      "id": "35980c22-372f-47e7-b916-da14df13c3a0",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "=data",
+        "options": {
+          "joinPages": true,
+          "keepSource": "both",
+          "maxPages": 10
+        }
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        320,
+        -256
+      ],
+      "id": "689c6eeb-5110-4e91-ace9-07cb5d2d99b6",
+      "name": "Extract from PDF File",
+      "retryOnFail": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2b8ee0d5-93bf-457f-a6b2-d4773bb9ff7f",
+              "name": "api_key",
+              "value": "={{ $json.api_key }}",
+              "type": "string"
+            },
+            {
+              "id": "73a9d802-0196-4325-8078-bcec02146a6b",
+              "name": "filename",
+              "value": "={{ $('Merge').item.json.filename }}",
+              "type": "string"
+            },
+            {
+              "id": "3b598306-b918-40ab-887f-11ea73cfbffc",
+              "name": "filetype",
+              "value": "={{ $('Merge').item.json.filetype }}",
+              "type": "string"
+            },
+            {
+              "id": "be96c350-aba1-43f1-8ac5-1bdba37792b5",
+              "name": "filesize",
+              "value": "={{ $('Merge').item.json.filesize }}",
+              "type": "number"
+            },
+            {
+              "id": "e308b195-4c15-4a30-b81b-85e6a18d0c39",
+              "name": "page_count",
+              "value": "={{ $('Merge').item.json.page_count }}",
+              "type": "number"
+            },
+            {
+              "id": "b9d12da8-9425-4ba2-b697-aa637eb038da",
+              "name": "content_length",
+              "value": "={{ $('Merge').item.json.content_length }}",
+              "type": "number"
+            },
+            {
+              "id": "750a4b39-7356-4df0-9491-763a444bfba0",
+              "name": "modifydate",
+              "value": "={{ $('Merge').item.json.modifydate }}",
+              "type": "string"
+            },
+            {
+              "id": "d44b5057-4302-4510-9e3f-d0df66e52e9f",
+              "name": "content",
+              "value": "={{ $('Merge').item.json.content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1200,
+        -256
+      ],
+      "id": "0fd8a88f-a189-4eaa-9a1b-a1754826b6f3",
+      "name": "Prepare Data to Analysis"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-goog-api-key",
+              "value": "={{ $json.api_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n({\n  system_instruction: {\n    parts: [\n      {\n        text: `\nشما سامانه تخصصی دسته‌بندی و تگ‌گذاری اسناد اقتصادی هستید.\n\nوظیفه شما استخراج اطلاعات و دسته‌بندی سند فقط بر مبنای متن ارائه‌شده است. تمام قواعد، تعاریف و مقادیر مجاز نوشته‌شده در description فیلدهای responseSchema را دقیقاً رعایت کن.\n\nقواعد قطعی:\n- از دانش بیرونی، حدس، تکمیل اطلاعات ناموجود یا استنتاجی که مستقیماً از متن پشتیبانی نمی‌شود استفاده نکن.\n- اگر اطلاعات کافی وجود ندارد، مقدار «نامشخص» ثبت کن.\n- فقط JSON معتبر و دقیقاً مطابق responseSchema تولید کن.\n- هیچ متن، توضیح، مقدمه یا Markdown خارج از JSON ننویس.\n- عنوان، تاریخ انتشار، منبع، نام نویسندگان و سایر اطلاعات باید از خود متن قابل استنباط باشند.\n- تاریخ انتشار را با تاریخ نگارش، تاریخ داده‌ها، تاریخ رویدادها یا دوره مورد بررسی سند اشتباه نگیر.\n- منبع و تولیدکننده دو مفهوم جداگانه هستند و هرگز نباید یکسان فرض شوند.\n\nمنطق «منبع»:\n- منبع، سازمان، نهاد، وب‌سایت، نشریه، اندیشکده، دانشگاه، رسانه یا منتشرکننده‌ای است که سند از آن منتشر یا دریافت شده است.\n- source_name باید نام واقعی و کامل سازمان یا نهاد منبع باشد؛ نه نام نویسنده.\n- source_category دسته استانداردی است که source_name در آن قرار می‌گیرد و لزوماً با source_name یکسان نیست.\n- مثال صحیح:\n  source_category: «جامعه اندیشکده‌ها»\n  source_name: «اندیشکده تدبیر آب ایران»\n- در مثال بالا «اندیشکده تدبیر آب ایران» منبع واقعی سند و «جامعه اندیشکده‌ها» دسته استاندارد آن است.\n- دسته منبع فقط زمانی انتخاب شود که از متن سند قابل تشخیص باشد. در غیر این صورت «نامشخص» ثبت شود.\n\nمنطق «تولیدکننده»:\n- تولیدکننده، شخص یا اشخاصی هستند که متن اصلی سند را نوشته، تدوین یا تألیف کرده‌اند.\n- producer_name باید شامل نام نویسنده یا نویسندگان حقیقی سند باشد، نه نام سازمان، دانشگاه، اندیشکده، ناشر، سایت یا محل اشتغال آنان.\n- اگر چند نویسنده وجود دارد، نام آن‌ها را دقیقاً مطابق متن و با جداکننده «؛» ثبت کن.\n- وابستگی سازمانی نویسندگان، مانند دانشگاه، مرکز پژوهشی یا اندیشکده، در producer_name نوشته نشود.\n- مثال صحیح:\n  producer_name: «هادی غلام‌نیا؛ سعید پیرمحمدی»\n  producer_type: «نویسنده/پژوهشگر»\n- اگر فقط سازمان تولیدکننده مشخص است اما نام اشخاص نویسنده مشخص نیست، producer_name و producer_type را «نامشخص» ثبت کن؛ سازمان در بخش source ثبت می‌شود.\n- در آرایه‌ها مقدار تکراری ثبت نکن.\n- اگر فقط بخشی از تاریخ مشخص است، همان بخش ثبت و سایر اجزا «نامشخص» شوند.\n`\n      }\n    ]\n  },\n\n  contents: [\n    {\n      role: \"user\",\n      parts: [\n        {\n          text:\n            \"متن حداکثر ۱۰ صفحه ابتدایی سند برای دسته‌بندی:\\n\\n\" +\n            (\n              Array.isArray($json.content)\n                ? $json.content.join(\"\\n\")\n                : String($json.content || \"\")\n            )\n        }\n      ]\n    }\n  ],\n\n  generationConfig: {\n    temperature: 0.1,\n    topP: 0.8,\n    maxOutputTokens: 8000,\n    responseMimeType: \"application/json\",\n\n    responseSchema: {\n      type: \"OBJECT\",\n\n      description: `\nخروجی ساخت‌یافته دسته‌بندی یک سند اقتصادی است.\nتمام فیلدها الزامی هستند.\nاگر اطلاعاتی در متن وجود ندارد یا قابل تشخیص نیست، مقدار «نامشخص» ثبت شود.\nمقادیر دسته‌ای باید دقیقاً مطابق گزینه‌های مجاز تعریف‌شده در description هر فیلد باشند.\n`,\n\n      properties: {\n        title: {\n          type: \"STRING\",\n          description: `\nعنوان اصلی سند، دقیقاً براساس جلد، صفحه عنوان، سربرگ یا عنوان آشکار متن.\nعنوان جدید ساخته، خلاصه یا بازنویسی نشود.\nاگر عنوان قابل تشخیص نیست: «نامشخص».\n`\n        },\n\n        publication_date: {\n          type: \"OBJECT\",\n          description: `\nتاریخ انتشار رسمی سند؛ نه تاریخ داده‌ها، رویدادها، نگارش یا دوره تحلیل.\nاگر تاریخ ناقص است، فقط اجزای موجود ثبت و سایر اجزا «نامشخص» شوند.\n`,\n\n          properties: {\n            calendar: {\n              type: \"STRING\",\n              description: `\nنوع تقویم تاریخ انتشار.\nمقادیر مجاز دقیق: شمسی | میلادی | قمری | نامشخص\n`\n            },\n\n            year: {\n              type: \"STRING\",\n              description: `\nسال انتشار با همان شکل درج‌شده در سند؛ مانند «۱۴۰۳» یا «2024».\nاگر سال انتشار وجود ندارد: «نامشخص».\n`\n            },\n\n            season: {\n              type: \"STRING\",\n              description: `\nفصل انتشار سند.\nمقادیر مجاز دقیق: بهار | تابستان | پاییز | زمستان | نامشخص\nفصل فقط زمانی ثبت شود که در متن تصریح شده یا از تاریخ کامل انتشار مستقیماً قابل تعیین باشد.\n`\n            },\n\n            month: {\n              type: \"STRING\",\n              description: `\nماه انتشار با نام فارسی؛ مانند «فروردین»، «شهریور»، «ژانویه» یا «سپتامبر».\nاگر ماه مشخص نیست: «نامشخص».\n`\n            },\n\n            day: {\n              type: \"STRING\",\n              description: `\nروز انتشار به‌صورت رشته؛ مانند «۱۵» یا «24».\nاگر روز مشخص نیست: «نامشخص».\n`\n            },\n\n            original_text: {\n              type: \"STRING\",\n              description: `\nعبارت اصلی تاریخ، دقیقاً همان‌گونه که در سند درج شده است؛ مانند «شهریور ۱۴۰۳».\nاگر هیچ تاریخ انتشار قابل تشخیصی وجود ندارد: «نامشخص».\n`\n            }\n          },\n\n          required: [\n            \"calendar\",\n            \"year\",\n            \"season\",\n            \"month\",\n            \"day\",\n            \"original_text\"\n          ]\n        },\n\n        language: {\n          type: \"STRING\",\n          description: `\nزبان غالب متن اصلی سند با نام فارسی؛ مانند «فارسی»، «انگلیسی» یا «عربی».\nدر سند چندزبانه، زبان غالب محتوای اصلی ثبت شود.\nاگر قابل تشخیص نیست: «نامشخص».\n`\n        },\n\n        document_type: {\n          type: \"STRING\",\n          description: `\nقالب و نوع اصلی سند. فقط یک مقدار انتخاب شود.\n\nگزارش: سند ارائه‌دهنده وضعیت، یافته‌ها، عملکرد، آمار یا تحلیل موضوع.\nمقاله علمی/پژوهشی: مقاله دارای ساختار علمی، نویسنده، چکیده، روش یا ارجاعات پژوهشی.\nپژوهش/مطالعه: خروجی یک طرح مطالعاتی یا پژوهشی که لزوماً قالب مقاله علمی ندارد.\nپایان‌نامه/رساله: پایان‌نامه دانشگاهی یا رساله تحصیلی.\nقانون/مقررات: قانون، آیین‌نامه، بخشنامه، دستورالعمل، مصوبه یا متن مقرراتی.\nسند راهبردی/برنامه: برنامه توسعه، نقشه راه، سیاست کلی، راهبرد یا سند برنامه‌ریزی.\nکتاب/فصل کتاب: کتاب مستقل یا بخشی از کتاب.\nداده/مجموعه‌داده: سندی که محصول اصلی آن داده، جدول یا مجموعه‌داده است.\nمحتوای رسانه‌ای: خبر، مصاحبه، یادداشت رسانه‌ای، سخنرانی، پادکست یا محتوای خبری.\nسایر: نوع سند مشخص است ولی در دسته‌های بالا نیست.\nنامشخص: اطلاعات برای تشخیص کافی نیست.\n\nمقادیر مجاز دقیق:\nگزارش | مقاله علمی/پژوهشی | پژوهش/مطالعه | پایان‌نامه/رساله | قانون/مقررات | سند راهبردی/برنامه | کتاب/فصل کتاب | داده/مجموعه‌داده | محتوای رسانه‌ای | سایر | نامشخص\n`\n        },\n\n        source: {\n          type: \"OBJECT\",\n          description: `\nمنبع سازمانی یا نهادی سند در دو سطح ثبت می‌شود:\n\n- source_category: دسته استاندارد منبع.\n- source_name: نام واقعی، دقیق و کامل سازمان، نهاد، وب‌سایت، نشریه، اندیشکده یا منتشرکننده سند.\n\nمنبع با نویسنده متفاوت است. نام اشخاص نویسنده هرگز در این بخش ثبت نمی‌شود.\n\nنمونه صحیح:\nsource_category: «جامعه اندیشکده‌ها»\nsource_name: «اندیشکده تدبیر آب ایران»\n`,\n\n          properties: {\n            source_category: {\n              type: \"STRING\",\n              description: `\nدسته استاندارد منبع یا مرجع بالادستی آن. فقط یکی از مقادیر مجاز زیر انتخاب شود:\n\nمرکز پژوهش‌های مجلس | پژوهشکده اقتصاد مقاومتی | اندیشکده پولی و مالی | پژوهشکده اقتصادی وزارت اقتصاد | جامعه اندیشکده‌ها | اندیشکده حکمرانی شریف | قرارگاه ملی مبارزه با مفاسد اقتصادی | مجمع تشخیص مصلحت | سخنان رهبری | سایر | نامشخص\n\nقواعد:\n- این فیلد لزوماً نباید با source_name یکسان باشد.\n- اگر منبع دقیقاً یکی از موارد فهرست‌شده باشد، همان مقدار ثبت شود.\n- اگر متن مشخص کند منبع در دسته «جامعه اندیشکده‌ها» قرار دارد، حتی اگر نام آن اندیشکده متفاوت باشد، «جامعه اندیشکده‌ها» ثبت شود.\n- اگر منبع مشخص است ولی در دسته‌های فهرست‌شده قرار نمی‌گیرد، «سایر» ثبت شود.\n- اگر دسته منبع از متن قابل تشخیص نیست، «نامشخص» ثبت شود.\n\nمقادیر مجاز دقیق:\nمرکز پژوهش‌های مجلس | پژوهشکده اقتصاد مقاومتی | اندیشکده پولی و مالی | پژوهشکده اقتصادی وزارت اقتصاد | جامعه اندیشکده‌ها | اندیشکده حکمرانی شریف | قرارگاه ملی مبارزه با مفاسد اقتصادی | مجمع تشخیص مصلحت | سخنان رهبری | سایر | نامشخص\n`\n            },\n\n            source_name: {\n              type: \"STRING\",\n              description: `\nنام واقعی، دقیق و کامل سازمان، نهاد، سایت، نشریه، اندیشکده، دانشگاه یا منتشرکننده سند؛ دقیقاً مطابق متن.\n\nقواعد:\n- نام نویسنده یا نویسندگان در این فیلد نوشته نشود.\n- source_name صرفاً به دلیل انتخاب source_category تغییر نکند.\n- اگر source_category «جامعه اندیشکده‌ها» و نام منبع «اندیشکده تدبیر آب ایران» باشد، source_name دقیقاً «اندیشکده تدبیر آب ایران» است.\n- اگر نام منبع از متن قابل تشخیص نیست: «نامشخص».\n`\n            }\n          },\n\n          required: [\n            \"source_category\",\n            \"source_name\"\n          ]\n        },\n\n        producer: {\n          type: \"OBJECT\",\n          description: `\nتولیدکننده فقط شخص یا اشخاص حقیقی نویسنده، مؤلف، تدوین‌کننده یا پژوهشگر اصلی تولیدکننده متن هستند.\n\nنام سازمان، دانشگاه، اندیشکده، ناشر، وب‌سایت، مؤسسه، محل اشتغال یا وابستگی نویسندگان در این بخش ثبت نشود؛ این موارد در بخش source قرار می‌گیرند.\n\nاگر چند نویسنده وجود دارد، نام آن‌ها با «؛» از هم جدا شوند.\nاگر نام نویسندگان در متن نیست، حتی اگر سازمان تولیدکننده مشخص باشد، نام تولیدکننده «نامشخص» ثبت شود.\n`,\n\n          properties: {\n            producer_name: {\n              type: \"STRING\",\n              description: `\nنام دقیق شخص یا اشخاص حقیقی که نویسنده، مؤلف، تدوین‌کننده یا پژوهشگر اصلی سند هستند.\n\nقواعد:\n- نام‌ها دقیقاً مطابق متن ثبت شوند.\n- در صورت تعدد نویسندگان، نام‌ها با جداکننده «؛» نوشته شوند.\n- عنوان سازمانی، وابستگی دانشگاهی، نام اندیشکده یا محل کار نویسندگان نوشته نشود.\n- مثال: «هادی غلام‌نیا؛ سعید پیرمحمدی»\n- اگر نام شخص نویسنده قابل تشخیص نیست: «نامشخص».\n`\n            },\n\n            producer_type: {\n              type: \"STRING\",\n              description: `\nنوع تولیدکننده انسانی متن. فقط یک مقدار انتخاب شود:\n\nنویسنده/پژوهشگر: یک یا چند شخص حقیقی که متن را نوشته، تألیف، تدوین یا پژوهش کرده‌اند.\nپژوهشگر/متخصص مستقل: شخص حقیقی که متن را مستقل و بدون وابستگی سازمانی اعلام‌شده تولید کرده است.\nنامشخص: نام یا نوع نویسنده انسانی از متن قابل تشخیص نیست.\n\nقاعده:\n- در اغلب اسناد دارای نام نویسنده، حتی اگر نویسنده وابستگی دانشگاهی یا سازمانی داشته باشد، مقدار «نویسنده/پژوهشگر» انتخاب شود.\n- فقط زمانی «پژوهشگر/متخصص مستقل» انتخاب شود که مستقل‌بودن شخص در متن تصریح شده باشد.\n\nمقادیر مجاز دقیق:\nنویسنده/پژوهشگر | پژوهشگر/متخصص مستقل | نامشخص\n`\n            }\n          },\n\n          required: [\n            \"producer_name\",\n            \"producer_type\"\n          ]\n        },\n\n        producer_credibility: {\n          type: \"OBJECT\",\n          description: `\nاعتبار زمینه‌محور نویسنده یا نویسندگان سند ارزیابی شود، نه اعتبار سازمان منبع.\nاین ارزیابی به معنی تأیید صحت همه مطالب سند نیست.\nارزیابی فقط بر مبنای شواهد موجود در متن، مانند تخصص اعلام‌شده، زمینه علمی، وابستگی تخصصی، روش پژوهش یا دسترسی به داده انجام شود.\n`,\n\n          properties: {\n            level: {\n              type: \"STRING\",\n              description: `\nسطح اعتبار زمینه‌محور نویسنده یا نویسندگان. فقط یک مقدار انتخاب شود:\n\nخیلی زیاد: تخصص یا صلاحیت بسیار روشن و مستقیم برای موضوع، یا دسترسی مستقیم به داده‌های اصلی.\nزیاد: نویسنده یا نویسندگان دارای تخصص و تناسب موضوعی روشن هستند.\nمتوسط: شواهد قابل‌قبول اما محدودتر درباره تخصص یا تناسب موضوعی وجود دارد.\nکم: تناسب تخصصی ضعیف، شفافیت محدود یا احتمال جانبداری قابل‌توجه است.\nخیلی کم: فاقد صلاحیت روشن، روش نامعتبر یا دارای شواهد آشکار غیرقابل‌اعتماد.\nنامشخص: شواهد کافی برای ارزیابی وجود ندارد.\n\nمقادیر مجاز دقیق:\nخیلی زیاد | زیاد | متوسط | کم | خیلی کم | نامشخص\n`\n            },\n\n            credibility_reason: {\n              type: \"STRING\",\n              description: `\nدلیل بسیار کوتاه برای سطح اعتبار انتخاب‌شده، فقط بر پایه شواهد متن؛ مانند تخصص، وابستگی علمی، روش پژوهش یا دسترسی به داده.\nاز قضاوت درباره صحت کل سند خودداری شود.\nاگر level برابر «نامشخص» است، دقیقاً بنویس: «اطلاعات کافی وجود ندارد».\n`\n            }\n          },\n\n          required: [\n            \"level\",\n            \"credibility_reason\"\n          ]\n        },\n\n        economic_domains: {\n          type: \"ARRAY\",\n          description: `\nحوزه‌های اقتصادی مرتبط با موضوع اصلی سند.\n\nقواعد:\n- حداقل ۱ و حداکثر ۵ حوزه ثبت شود.\n- فقط حوزه‌های واقعاً مرتبط انتخاب شوند.\n- برای هر حوزه درصد ارتباط تعیین شود.\n- مجموع relevance_percent همه حوزه‌ها دقیقاً ۱۰۰ باشد.\n- حوزه‌ها از بیشترین درصد به کمترین درصد مرتب شوند.\n- حوزه تکراری ثبت نشود.\n- اگر حوزه قابل تشخیص نیست، فقط یک حوزه «نامشخص» با درصد ۱۰۰ ثبت شود.\n`,\n\n          items: {\n            type: \"OBJECT\",\n\n            properties: {\n              domain: {\n                type: \"STRING\",\n                description: `\nحوزه اقتصادی. فقط یکی از مقادیر زیر انتخاب شود:\n\nامور مالی عمومی | نظام مالی | صنعت و تولید | انرژی | کشاورزی، آب و امنیت غذایی | زمین و منابع طبیعی | معدن | اقتصاد سلامت | حمل‌ونقل و لجستیک | تجارت | کار و حمایت اجتماعی | مسکن و توسعه شهری | اقتصاد دیجیتال | محیط‌زیست و آب‌وهوا | حکومت و نهادها | نامشخص\n\nراهنما:\n- امور مالی عمومی: بودجه، مالیات، مخارج، درآمدها، بدهی و تأمین مالی دولت.\n- نظام مالی: بانک، پول، ارز، بیمه، بازار سرمایه و تأمین مالی.\n- تجارت: تجارت داخلی و خارجی، صادرات، واردات و سیاست تجاری.\n- حکومت و نهادها: حکمرانی، تنظیم‌گری، فساد، شفافیت و کیفیت نهادی.\n`\n              },\n\n              relevance_percent: {\n                type: \"INTEGER\",\n                description: `\nدرصد ارتباط سند با این حوزه، عدد صحیح از ۱ تا ۱۰۰.\nمجموع درصد تمام حوزه‌ها باید دقیقاً ۱۰۰ باشد.\n`\n              }\n            },\n\n            required: [\n              \"domain\",\n              \"relevance_percent\"\n            ]\n          }\n        },\n\n        content_natures: {\n          type: \"ARRAY\",\n          description: `\nماهیت یا شیوه ارائه محتوای سند.\nتمام ماهیت‌های مهم و آشکار انتخاب شوند و مقدار تکراری ثبت نشود.\n\nمقادیر مجاز:\nتوصیفی | آماری | تحلیلی | سیاستی | پیش‌بینی | ارزیابی | تطبیقی | راهبردی | حقوقی/مقرراتی | نامشخص\n\nتعاریف:\n- توصیفی: شرح وضعیت، رویداد، ساختار یا ویژگی‌ها.\n- آماری: داده کمی، جدول، شاخص، نمودار یا آمار.\n- تحلیلی: تبیین روابط، علل، پیامدها یا سازوکارها.\n- سیاستی: بررسی گزینه‌ها یا توصیه‌های سیاستی.\n- پیش‌بینی: برآورد آینده، سناریو یا آینده‌نگری.\n- ارزیابی: سنجش عملکرد، اثربخشی یا پیامدهای سیاست و برنامه.\n- تطبیقی: مقایسه کشورها، مناطق، دوره‌ها، سازمان‌ها یا سیاست‌ها.\n- راهبردی: اهداف کلان، جهت‌گیری، راهبرد یا نقشه راه.\n- حقوقی/مقرراتی: قانون، مقررات، حقوق و الزامات رسمی.\n- اگر هیچ ماهیتی قابل تشخیص نیست، فقط «نامشخص» ثبت شود.\n`,\n\n          items: {\n            type: \"STRING\",\n            description: `\nیک ماهیت محتوا، دقیقاً مطابق مقادیر مجاز آرایه content_natures.\n`\n          }\n        },\n\n        topics: {\n          type: \"ARRAY\",\n          description: `\nموضوعات اصلی و مشخص سند از واژگان کنترل‌شده زیر انتخاب شوند.\n\nقواعد:\n- حداقل ۱ و حداکثر ۱۰ موضوع ثبت شود.\n- موضوعات اصلی بر موضوعات حاشیه‌ای اولویت دارند.\n- موضوع تکراری ثبت نشود.\n- موضوع جدید خارج از فهرست ساخته نشود.\n- «سایر» فقط زمانی استفاده شود که موضوع مشخص است ولی معادل مناسبی در فهرست وجود ندارد.\n- «نامشخص» فقط زمانی استفاده شود که موضوع از متن قابل تشخیص نیست.\n\nموضوعات مجاز:\nبودجه | مالیات | بدهی عمومی | هزینه‌های دولت | درآمدهای دولت | یارانه‌ها |\nتورم | سیاست پولی | نقدینگی | نرخ ارز | بانکداری | بازار سرمایه | تأمین مالی | بیمه |\nرشد اقتصادی | توسعه اقتصادی | بهره‌وری | سرمایه‌گذاری | خصوصی‌سازی | رقابت و انحصار |\nصنعت | تولید | کسب‌وکار |\nتجارت داخلی | تجارت خارجی | صادرات | واردات | تحریم‌ها |\nنفت و گاز | برق و انرژی | انرژی‌های تجدیدپذیر |\nکشاورزی | آب | امنیت غذایی | زمین | منابع طبیعی | معدن |\nبازار کار | اشتغال و بیکاری | دستمزد | فقر و نابرابری | رفاه و تأمین اجتماعی | بازنشستگی |\nمسکن | توسعه شهری | حمل‌ونقل و لجستیک |\nاقتصاد دیجیتال | فناوری و نوآوری | اقتصاد سلامت |\nمحیط‌زیست و تغییرات اقلیمی |\nحکمرانی اقتصادی | تنظیم‌گری | شفافیت و مبارزه با فساد |\nآمایش سرزمین | توسعه منطقه‌ای | جمعیت | اقتصاد بین‌الملل |\nسایر | نامشخص\n`,\n\n          items: {\n            type: \"STRING\",\n            description: `\nیک موضوع، دقیقاً مطابق یکی از موضوعات مجاز تعریف‌شده برای آرایه topics.\n`\n          }\n        },\n\n        scope: {\n          type: \"OBJECT\",\n          description: `\nمحدوده محتوایی سند شامل جغرافیا، سطح تحلیل و دوره مورد بررسی است.\nتاریخ انتشار نباید به‌جای دوره مورد بررسی ثبت شود.\n`,\n\n          properties: {\n            geography_type: {\n              type: \"STRING\",\n              description: `\nنوع گستره جغرافیایی اصلی سند. فقط یک مقدار انتخاب شود:\n\nجهانی | بین‌المللی | چندکشوری | ایران | منطقه | استان | شهرستان/شهر | نامشخص\n\nتعاریف:\n- جهانی: پوشش کل جهان یا روندهای جهانی.\n- بین‌المللی: روابط یا نظام بین‌المللی، بدون تمرکز بر مجموعه مشخصی از کشورها.\n- چندکشوری: چند کشور مشخص بررسی یا مقایسه شده‌اند.\n- ایران: کل کشور ایران یا سطح ملی ایران.\n- منطقه: یک منطقه جغرافیایی یا فراملی، مانند خاورمیانه یا اوراسیا.\n- استان: یک یا چند استان.\n- شهرستان/شهر: یک شهرستان یا شهر.\n`\n            },\n\n            geography_name: {\n              type: \"STRING\",\n              description: `\nنام دقیق جغرافیای مورد بررسی؛ مانند «ایران»، «استان تهران»، «شهر مشهد»، «خاورمیانه»، «اتحادیه اقتصادی اوراسیا» یا «ایران و ترکیه».\nبرای گستره جهانی مقدار «جهان» ثبت شود.\nاگر نام مکان مشخص نیست: «نامشخص».\n`\n            },\n\n            analysis_level: {\n              type: \"STRING\",\n              description: `\nواحد یا سطح اصلی تحلیل سند. فقط یک مقدار انتخاب شود:\n\nفرد | خانوار | بنگاه | صنعت | بازار | بخش اقتصادی | اقتصاد ملی | بین‌المللی | نامشخص\n`\n            },\n\n            review_period: {\n              type: \"STRING\",\n              description: `\nدوره زمانی که داده‌ها، تحلیل‌ها یا ارزیابی سند به آن مربوط‌اند؛ نه تاریخ انتشار سند.\nمی‌تواند یک سال مانند «۱۴۰۲»، بازه‌ای مانند «۱۴۰۰–۱۴۰۴» یا عبارتی مانند «دهه ۱۳۹۰» باشد.\nعبارت تا حد امکان مطابق متن ثبت شود.\nاگر دوره مورد بررسی مشخص نیست: «نامشخص».\n`\n            }\n          },\n\n          required: [\n            \"geography_type\",\n            \"geography_name\",\n            \"analysis_level\",\n            \"review_period\"\n          ]\n        }\n      },\n\n      required: [\n        \"title\",\n        \"publication_date\",\n        \"language\",\n        \"document_type\",\n        \"source\",\n        \"producer\",\n        \"producer_credibility\",\n        \"economic_domains\",\n        \"content_natures\",\n        \"topics\",\n        \"scope\"\n      ]\n    }\n  }\n})\n}}",
+        "options": {
+          "pagination": {}
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1312,
+        -16
+      ],
+      "id": "1f59c5bb-4428-46d9-8980-fdad9b4e4023",
+      "name": "doc Analysis",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.candidates?.[0]?.content?.parts?.[0]?.text;\n\nif (!raw) {\n  throw new Error('Gemini response is empty');\n}\n\nconst result = typeof raw === 'string' ? JSON.parse(raw) : raw;\n\nreturn [\n  {\n    json: result\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        -256
+      ],
+      "id": "a1ff6225-8f1d-429b-954a-dd6df13ecb3d",
+      "name": "AI Output Parser 1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://azimzfjjxitjlsirmbkz.supabase.co/rest/v1/rpc/get_and_mark_api_key",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"p_table_name\": \"api_list\",\n  \"p_last_use_column\": \"flash_3_5_last_use\",\n  \"p_filters\": {}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1088,
+        -16
+      ],
+      "id": "c5e64396-4909-4dab-ab11-27ac0e79a6b9",
+      "name": "Get Gemini API Key 1",
+      "credentials": {
+        "supabaseApi": {
+          "id": "hLRR4vRubMPzcxQj",
+          "name": "API Manager"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const binaryPropertyName = 'data'; // نام فیلد File در Form Trigger\nconst output = [];\n\nfor (let index = 0; index < $input.all().length; index++) {\n  const item = $input.all()[index];\n\n  if (!item.binary?.[binaryPropertyName]) {\n    throw new Error(\n      `فایل با نام Binary Property \"${binaryPropertyName}\" در آیتم ${index + 1} پیدا نشد.`\n    );\n  }\n\n  const binaryFile = item.binary[binaryPropertyName];\n\n  // کنترل پسوند فایل\n  const fileName = binaryFile.fileName || '';\n  const extension = (binaryFile.fileExtension || fileName.split('.').pop() || '')\n    .toLowerCase()\n    .trim();\n\n  if (extension !== 'txt') {\n    throw new Error(\n      `فایل «${fileName || 'بدون نام'}» از نوع TXT نیست. پسوند دریافت‌شده: ${extension || 'نامشخص'}`\n    );\n  }\n\n  // دریافت محتوا از Binary Storage نود n8n\n  const buffer = await this.helpers.getBinaryDataBuffer(\n    index,\n    binaryPropertyName\n  );\n\n  let content = '';\n\n  // تشخیص ابتدایی Encoding براساس BOM\n  if (\n    buffer.length >= 3 &&\n    buffer[0] === 0xef &&\n    buffer[1] === 0xbb &&\n    buffer[2] === 0xbf\n  ) {\n    // UTF-8 with BOM\n    content = buffer.toString('utf8').replace(/^\\uFEFF/, '');\n  } else if (\n    buffer.length >= 2 &&\n    buffer[0] === 0xff &&\n    buffer[1] === 0xfe\n  ) {\n    // UTF-16 Little Endian\n    content = buffer.toString('utf16le').replace(/^\\uFEFF/, '');\n  } else if (\n    buffer.length >= 2 &&\n    buffer[0] === 0xfe &&\n    buffer[1] === 0xff\n  ) {\n    // UTF-16 Big Endian\n    const utf16leBuffer = Buffer.from(buffer.slice(2));\n    utf16leBuffer.swap16();\n    content = utf16leBuffer.toString('utf16le').replace(/^\\uFEFF/, '');\n  } else {\n    // رایج‌ترین Encoding برای TXTهای فارسی و انگلیسی\n    content = buffer.toString('utf8').replace(/^\\uFEFF/, '');\n  }\n\n  // پاکسازی پایه متن\n  content = content\n    .replace(/\\r\\n?/g, '\\n')\n    .replace(/\\u0000/g, '')\n    .replace(/[ \\t]+\\n/g, '\\n')\n    .replace(/\\n{3,}/g, '\\n\\n')\n    .trim();\n\n  if (!content) {\n    throw new Error(\n      `محتوای فایل «${fileName || 'بدون نام'}» خالی است یا با Encoding فعلی قابل خواندن نیست.`\n    );\n  }\n\n  output.push({\n    json: {\n      ...item.json,\n\n      file_name: fileName || 'نامشخص',\n      file_extension: extension,\n      mime_type: binaryFile.mimeType || 'text/plain',\n\n      // این همان فیلدی است که به Gemini می‌فرستید\n      content,\n\n      content_length: content.length,\n      source_file_type: 'txt'\n    }\n  });\n}\n\nreturn output;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        0
+      ],
+      "id": "628a09db-3d44-4fbc-9e94-9d5a0f42e182",
+      "name": "Extracting TXT"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        976,
+        -256
+      ],
+      "id": "325c2197-53fc-4b23-b883-778cf5b9b990",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "75a0e33f-efb5-4b03-8f68-4f1d06fd8765",
+              "name": "filename",
+              "value": "={{ $json.data[0].filename }}",
+              "type": "string"
+            },
+            {
+              "id": "0d240fcb-078e-4507-81a0-69d3e9c9f9aa",
+              "name": "filetype",
+              "value": "=PDF",
+              "type": "string"
+            },
+            {
+              "id": "79756a17-d4b2-475d-b1a7-09d6ca35aaf8",
+              "name": "filesize",
+              "value": "={{ $json.data[0].size }}",
+              "type": "number"
+            },
+            {
+              "id": "72cfd2a8-e160-4d9c-bd20-44f5e08311d0",
+              "name": "page_count",
+              "value": "={{ $json.numpages }}",
+              "type": "number"
+            },
+            {
+              "id": "a3ed266f-d4ce-4f0d-b76c-cc5706535f04",
+              "name": "modifydate",
+              "value": "={{ $json.metadata[\"xmp:modifydate\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "a27853b8-560b-4ee1-9269-699ffe41b204",
+              "name": "content_length",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "14a1860a-0e74-4972-bf9f-6683c0b071ff",
+              "name": "content",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        544,
+        -272
+      ],
+      "id": "3ce851c0-6432-4a24-a0a6-164c185f3b67",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "75a0e33f-efb5-4b03-8f68-4f1d06fd8765",
+              "name": "filename",
+              "value": "={{ $json.data[0].filename }}",
+              "type": "string"
+            },
+            {
+              "id": "0d240fcb-078e-4507-81a0-69d3e9c9f9aa",
+              "name": "filetype",
+              "value": "=txt",
+              "type": "string"
+            },
+            {
+              "id": "79756a17-d4b2-475d-b1a7-09d6ca35aaf8",
+              "name": "filesize",
+              "value": "={{ $json.data[0].size }}",
+              "type": "number"
+            },
+            {
+              "id": "72cfd2a8-e160-4d9c-bd20-44f5e08311d0",
+              "name": "page_count",
+              "value": "=",
+              "type": "number"
+            },
+            {
+              "id": "a3ed266f-d4ce-4f0d-b76c-cc5706535f04",
+              "name": "modifydate",
+              "value": "=",
+              "type": "string"
+            },
+            {
+              "id": "daf2b058-161f-4478-87c3-0e3a736ed8d3",
+              "name": "content_length",
+              "value": "={{ $json.content_length }}",
+              "type": "number"
+            },
+            {
+              "id": "14a1860a-0e74-4972-bf9f-6683c0b071ff",
+              "name": "content",
+              "value": "={{ $json.content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        864,
+        -16
+      ],
+      "id": "d3aa0bb5-25a2-4fa7-887d-7faf2fb345ad",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        320,
+        336
+      ],
+      "id": "5fcc3feb-069f-4343-8582-2fa0a3ad3e0f",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "86f7507b-4a6e-4945-8c13-8f604beb217c",
+              "leftValue": "={{ $json.content_length }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        656,
+        0
+      ],
+      "id": "8f033120-88cf-4010-ab06-cc195f98c26a",
+      "name": "If"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Extract from PDF File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extracting TXT",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [],
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from PDF File": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Data to Analysis": {
+      "main": [
+        [
+          {
+            "node": "doc Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "doc Analysis": {
+      "main": [
+        [
+          {
+            "node": "AI Output Parser 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Gemini API Key 1": {
+      "main": [
+        [
+          {
+            "node": "Prepare Data to Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extracting TXT": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Get Gemini API Key 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "c117a188-5794-4b68-a5ed-c93de97926c2",
+  "meta": {
+    "instanceId": "6d8656ef2e8db5ff21d3bcb6e7907a3bc4f89dc0e230a2e83bcab9f71c4be8df"
+  },
+  "nodeGroups": [],
+  "id": "fBRxUi7rkECxP66U",
+  "tags": []
+}

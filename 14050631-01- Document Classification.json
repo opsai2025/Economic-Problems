@@ -1,0 +1,1443 @@
+{
+  "name": "Document Classification",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "دریافت سند",
+        "formDescription": "سند خود را بارگذاری کنید",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "سندتو بارگذاری کن",
+              "fieldType": "file",
+              "fieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -1632,
+        -112
+      ],
+      "id": "2ed80bf0-18c2-4f31-b76c-3f7cb510ba4c",
+      "name": "On form submission",
+      "webhookId": "829dca4a-1851-4777-af9b-0d9fc8ef5802"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.file_type }}",
+                    "rightValue": "pdf",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "073c078d-5640-4482-b771-208ea71930ad"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "PDF"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "dde15816-b26d-4b8b-ad09-f2064df2a669",
+                    "leftValue": "={{ $json.file_type }}",
+                    "rightValue": "txt",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Text"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -1248,
+        -112
+      ],
+      "id": "615888c6-1c98-42ef-a328-5329d41cb61e",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "=data",
+        "options": {
+          "joinPages": true,
+          "keepSource": "both"
+        }
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -1136,
+        -384
+      ],
+      "id": "1b5c78e2-07cf-4698-aa50-3300fdca1f8c",
+      "name": "Extract from PDF File",
+      "retryOnFail": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.candidates?.[0]?.content?.parts?.[0]?.text;\n\nif (!raw) {\n  throw new Error('Gemini response is empty');\n}\n\nconst result = typeof raw === 'string' ? JSON.parse(raw) : raw;\n\nreturn [\n  {\n    json: result\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -256,
+        592
+      ],
+      "id": "5d212638-e7de-4691-aade-ebcdd8182fed",
+      "name": "AI Output Parser 1",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://azimzfjjxitjlsirmbkz.supabase.co/rest/v1/rpc/get_and_mark_api_key",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"p_table_name\": \"api_list\",\n  \"p_last_use_column\": \"flash_3_5_last_use\",\n  \"p_filters\": {}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -576,
+        352
+      ],
+      "id": "16439be5-a895-4c23-98b4-c8a66f8879d2",
+      "name": "Get Gemini API Key 1",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "supabaseApi": {
+          "id": "hLRR4vRubMPzcxQj",
+          "name": "API Manager"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const binaryPropertyName = 'data'; // نام فیلد File در Form Trigger\nconst output = [];\n\nfor (let index = 0; index < $input.all().length; index++) {\n  const item = $input.all()[index];\n\n  if (!item.binary?.[binaryPropertyName]) {\n    throw new Error(\n      `فایل با نام Binary Property \"${binaryPropertyName}\" در آیتم ${index + 1} پیدا نشد.`\n    );\n  }\n\n  const binaryFile = item.binary[binaryPropertyName];\n\n  // کنترل پسوند فایل\n  const fileName = binaryFile.fileName || '';\n  const extension = (binaryFile.fileExtension || fileName.split('.').pop() || '')\n    .toLowerCase()\n    .trim();\n\n  if (extension !== 'txt') {\n    throw new Error(\n      `فایل «${fileName || 'بدون نام'}» از نوع TXT نیست. پسوند دریافت‌شده: ${extension || 'نامشخص'}`\n    );\n  }\n\n  // دریافت محتوا از Binary Storage نود n8n\n  const buffer = await this.helpers.getBinaryDataBuffer(\n    index,\n    binaryPropertyName\n  );\n\n  let content = '';\n\n  // تشخیص ابتدایی Encoding براساس BOM\n  if (\n    buffer.length >= 3 &&\n    buffer[0] === 0xef &&\n    buffer[1] === 0xbb &&\n    buffer[2] === 0xbf\n  ) {\n    // UTF-8 with BOM\n    content = buffer.toString('utf8').replace(/^\\uFEFF/, '');\n  } else if (\n    buffer.length >= 2 &&\n    buffer[0] === 0xff &&\n    buffer[1] === 0xfe\n  ) {\n    // UTF-16 Little Endian\n    content = buffer.toString('utf16le').replace(/^\\uFEFF/, '');\n  } else if (\n    buffer.length >= 2 &&\n    buffer[0] === 0xfe &&\n    buffer[1] === 0xff\n  ) {\n    // UTF-16 Big Endian\n    const utf16leBuffer = Buffer.from(buffer.slice(2));\n    utf16leBuffer.swap16();\n    content = utf16leBuffer.toString('utf16le').replace(/^\\uFEFF/, '');\n  } else {\n    // رایج‌ترین Encoding برای TXTهای فارسی و انگلیسی\n    content = buffer.toString('utf8').replace(/^\\uFEFF/, '');\n  }\n\n  // پاکسازی پایه متن\n  content = content\n    .replace(/\\r\\n?/g, '\\n')\n    .replace(/\\u0000/g, '')\n    .replace(/[ \\t]+\\n/g, '\\n')\n    .replace(/\\n{3,}/g, '\\n\\n')\n    .trim();\n\n  if (!content) {\n    throw new Error(\n      `محتوای فایل «${fileName || 'بدون نام'}» خالی است یا با Encoding فعلی قابل خواندن نیست.`\n    );\n  }\n\n  output.push({\n    json: {\n      ...item.json,\n\n      file_name: fileName || 'نامشخص',\n      file_extension: extension,\n      mime_type: binaryFile.mimeType || 'text/plain',\n\n      // این همان فیلدی است که به Gemini می‌فرستید\n      content,\n\n      content_length: content.length,\n      source_file_type: 'txt'\n    }\n  });\n}\n\nreturn output;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1136,
+        128
+      ],
+      "id": "d7ce71bc-c939-4ea8-a12c-406a02162595",
+      "name": "Extracting TXT"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -800,
+        -112
+      ],
+      "id": "81025ac6-cc33-4c9e-9aee-380bc4eb66e5",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "75a0e33f-efb5-4b03-8f68-4f1d06fd8765",
+              "name": "filename",
+              "value": "={{ $json.filename }}",
+              "type": "string"
+            },
+            {
+              "id": "0d240fcb-078e-4507-81a0-69d3e9c9f9aa",
+              "name": "filetype",
+              "value": "={{ $('Switch').item.json.file_type }}",
+              "type": "string"
+            },
+            {
+              "id": "79756a17-d4b2-475d-b1a7-09d6ca35aaf8",
+              "name": "filesize",
+              "value": "={{ $json.size }}",
+              "type": "number"
+            },
+            {
+              "id": "72cfd2a8-e160-4d9c-bd20-44f5e08311d0",
+              "name": "page_count",
+              "value": "={{ $json.numpages }}",
+              "type": "number"
+            },
+            {
+              "id": "a3ed266f-d4ce-4f0d-b76c-cc5706535f04",
+              "name": "modifydate",
+              "value": "={{ $json.metadata[\"xmp:modifydate\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "7aaf5564-8f0d-4b80-b4ae-e13bcb35900f",
+              "name": "source_category",
+              "value": "={{ $('Switch').item.json.source_category }}",
+              "type": "string"
+            },
+            {
+              "id": "a27853b8-560b-4ee1-9269-699ffe41b204",
+              "name": "content_length",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "737453d2-beaf-49e3-a3d7-bcd99312d19e",
+              "name": "source_subcategory",
+              "value": "={{ $('Switch').item.json.source_subcategory }}",
+              "type": "string"
+            },
+            {
+              "id": "3344cccc-8e07-4895-9e47-f174e2e77096",
+              "name": "source_priority",
+              "value": "={{ $('Switch').item.json.source_priority }}",
+              "type": "number"
+            },
+            {
+              "id": "143555fe-436d-4ecb-86fe-9f1c3e363a99",
+              "name": "source_priority_label",
+              "value": "={{ $('Switch').item.json.source_priority_label }}",
+              "type": "string"
+            },
+            {
+              "id": "14a1860a-0e74-4972-bf9f-6683c0b071ff",
+              "name": "content",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -1024,
+        -624
+      ],
+      "id": "06e48517-0925-471a-8097-9aa6662afe7e",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "75a0e33f-efb5-4b03-8f68-4f1d06fd8765",
+              "name": "filename",
+              "value": "={{ $json.filename }}",
+              "type": "string"
+            },
+            {
+              "id": "0d240fcb-078e-4507-81a0-69d3e9c9f9aa",
+              "name": "filetype",
+              "value": "={{ $json.mimetype }}",
+              "type": "string"
+            },
+            {
+              "id": "79756a17-d4b2-475d-b1a7-09d6ca35aaf8",
+              "name": "filesize",
+              "value": "={{ $json.size }}",
+              "type": "number"
+            },
+            {
+              "id": "72cfd2a8-e160-4d9c-bd20-44f5e08311d0",
+              "name": "page_count",
+              "value": "=",
+              "type": "number"
+            },
+            {
+              "id": "a3ed266f-d4ce-4f0d-b76c-cc5706535f04",
+              "name": "modifydate",
+              "value": "=",
+              "type": "string"
+            },
+            {
+              "id": "daf2b058-161f-4478-87c3-0e3a736ed8d3",
+              "name": "content_length",
+              "value": "={{ $json.content_length }}",
+              "type": "number"
+            },
+            {
+              "id": "14a1860a-0e74-4972-bf9f-6683c0b071ff",
+              "name": "content",
+              "value": "={{ $json.content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -912,
+        128
+      ],
+      "id": "5ee08086-f824-4184-b13c-a8ba3b01f572",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "86f7507b-4a6e-4945-8c13-8f604beb217c",
+              "leftValue": "={{ $json.content_length }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1024,
+        352
+      ],
+      "id": "766e93b2-2ba9-4077-8e60-8b45f86f5912",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first();\nconst files = input.json.data || [];\nconst binaryKeys = Object.keys(input.binary || {});\nconst output = [];\n\n// کد منبع: [نام دسته، اولویت]\nconst sourceMap = {\n  D: [\"دولت/دستگاه اجرایی\", 1],\n  NH: [\"نهاد حاکمیتی\", 2],\n  BM: [\"بانک مرکزی\", 1],\n  NA: [\"نهاد آماری\", 1],\n  UNI: [\"دانشگاه\", 4],\n  P: [\"پژوهشگاه/مرکز پژوهشی\", 2],\n  A: [\"اندیشکده\", 2],\n  IC: [\"سازمان بین المللی\", 1],\n  IN: [\"نهاد مالی بین المللی\", 1],\n  C: [\"شرکت/بخش خصوصی\", 4],\n  B: [\"بانک/موسسه مالی\", 4],\n  S: [\"تشکل حرفه ای/صنفی\", 4],\n  O: [\"اتاق بازرگانی\", 4],\n  SP: [\"پژوهشگر/متخصص مستقل\", 3],\n  M: [\"رسانه\", 4],\n  E: [\"سایر\", 5],\n  NONE: [\"نامشخص\", 5]\n};\n\nconst priorityLabels = {\n  1: \"خیلی زیاد\",\n  2: \"زیاد\",\n  3: \"متوسط\",\n  4: \"کم\",\n  5: \"خیلی کم\"\n};\n\nfor (let i = 0; i < files.length; i++) {\n  const file = files[i];\n  const binaryKey = binaryKeys[i];\n  const binaryFile = input.binary[binaryKey];\n\n  let fileName = file.filename || binaryFile.fileName || \"unknown\";\n\n  try {\n    fileName = decodeURIComponent(fileName);\n  } catch (error) {\n    // همان نام اولیه استفاده می‌شود\n  }\n\n  // نمونه نام: P-VezaratEghtesad-PDF-14041101...\n  const parts = fileName.split(\"-\");\n\n  const sourceCode = String(parts[0] || \"NONE\").toUpperCase();\n  const sourceSubcategory = parts[1] || \"None\";\n\n  // ابتدا پسوند واقعی و در صورت نبود، بخش سوم نام استاندارد بررسی می‌شود\n  const nameParts = fileName.split(\".\");\n  let typeCode = nameParts[nameParts.length - 1].toUpperCase();\n\n  if (\n    typeCode !== \"PDF\" &&\n    typeCode !== \"TXT\" &&\n    typeCode !== \"DOC\" &&\n    typeCode !== \"DOCX\" &&\n    typeCode !== \"XLS\" &&\n    typeCode !== \"XLSX\" &&\n    typeCode !== \"PPT\" &&\n    typeCode !== \"PPTX\" &&\n    typeCode !== \"JPG\" &&\n    typeCode !== \"JPEG\" &&\n    typeCode !== \"PNG\" &&\n    typeCode !== \"WEBP\"\n  ) {\n    typeCode = String(parts[2] || \"\").toUpperCase();\n  }\n\n  let fileType = \"unknown\";\n\n  if (typeCode === \"PDF\") {\n    fileType = \"pdf\";\n  } else if (typeCode === \"TXT\") {\n    fileType = \"txt\";\n  } else if (typeCode === \"DOC\" || typeCode === \"DOCX\") {\n    fileType = \"word\";\n  } else if (typeCode === \"XLS\" || typeCode === \"XLSX\") {\n    fileType = \"xlsx\";\n  } else if (typeCode === \"PPT\" || typeCode === \"PPTX\") {\n    fileType = \"pptx\";\n  } else if (\n    typeCode === \"JPG\" ||\n    typeCode === \"JPEG\" ||\n    typeCode === \"PNG\" ||\n    typeCode === \"WEBP\"\n  ) {\n    fileType = \"img\";\n  }\n\n  const source = sourceMap[sourceCode] || sourceMap.NONE;\n  const priority = source[1];\n\n  binaryFile.fileName = fileName;\n\n  output.push({\n    json: {\n      filename: fileName,\n      mimetype: file.mimetype,\n      size: file.size,\n\n      file_type: fileType,\n\n      source_code: sourceCode,\n      source_category: source[0],\n      source_subcategory: sourceSubcategory,\n\n      source_priority: priority,\n      source_priority_label: priorityLabels[priority]\n    },\n    binary: {\n      data: binaryFile\n    }\n  });\n}\n\nreturn output;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1440,
+        -112
+      ],
+      "id": "894549de-e841-4db2-bef2-0c5e61f6f261",
+      "name": "Seperate Files"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "50dec2f0-7828-49d4-8400-60c5d25e8476",
+              "name": "api_key",
+              "value": "={{ $('Get Gemini API Key 1').item.json.api_key }}",
+              "type": "string"
+            },
+            {
+              "id": "dae489d2-e4ea-4a4f-a332-8f2274fe7f34",
+              "name": "content",
+              "value": "={{ $('Loop Over Items 1').item.json.content }}",
+              "type": "string"
+            },
+            {
+              "id": "373e53d3-b691-49bb-99d6-bd29eb8c9d02",
+              "name": "filename",
+              "value": "={{ $('Loop Over Items 1').item.json.filename }}",
+              "type": "string"
+            },
+            {
+              "id": "89a5e014-6d81-4b67-b25f-f78164b2ba9b",
+              "name": "filetype",
+              "value": "={{ $('Loop Over Items 1').item.json.filetype }}",
+              "type": "string"
+            },
+            {
+              "id": "a5cae347-bec6-42ec-953c-4eaf3f17dfb4",
+              "name": "filesize",
+              "value": "={{ $('Loop Over Items 1').item.json.filesize }}",
+              "type": "string"
+            },
+            {
+              "id": "f11d9d60-68ae-4df9-8e30-1e093dd7d61d",
+              "name": "page_count",
+              "value": "={{ $('Loop Over Items 1').item.json.page_count }}",
+              "type": "number"
+            },
+            {
+              "id": "b13f62ea-8f69-45d3-bbd2-fdde4f7d2344",
+              "name": "modifydate",
+              "value": "={{ $('Loop Over Items 1').item.json.modifydate }}",
+              "type": "string"
+            },
+            {
+              "id": "13aabaf4-ca4d-4dc2-88f3-608c9bec135a",
+              "name": "content_length",
+              "value": "={{ $('Loop Over Items 1').item.json.content_length }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        48,
+        832
+      ],
+      "id": "03e972ab-79ee-481c-a35c-55ce018458da",
+      "name": "Prepare Fields on Error 1",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "76a83457-bf6b-4ff5-9807-afb2511f820b",
+              "leftValue": "={{ $json.error.status }}",
+              "rightValue": 503,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "c08aae21-6c14-4666-a848-eeead302cbf9",
+              "leftValue": "={{ $json.error.status }}",
+              "rightValue": 429,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -352,
+        848
+      ],
+      "id": "073c2259-4f6d-43a6-8cfa-b3f53508ae98",
+      "name": "If Overload or Server is Busy 1"
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -144,
+        832
+      ],
+      "id": "31c25144-3f53-4d49-abc3-afb5b6048b43",
+      "name": "Wait on Server Error 1",
+      "webhookId": "20aacce4-e519-493c-b6f6-147831364dfc",
+      "retryOnFail": true,
+      "notes": "اینجا کمی وقفه ایجاد می کنیم چون یا سرور گوگل شلوغ است و یا تعداد پردازش ها به قدری زیاد بوده که کلید های ما به محدودیت خورده  پس کمی صبر میکنیم تا دوباره درخواست ارسال کنیم "
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fef734e9-23b2-4fa5-9ed6-999a750659c1",
+              "name": "filename",
+              "value": "={{ $('Merge').item.json.filename }}",
+              "type": "string"
+            },
+            {
+              "id": "ce32eccf-9cb5-4d77-a566-63af892171b9",
+              "name": "filetype",
+              "value": "={{ $('Merge').item.json.filetype }}",
+              "type": "string"
+            },
+            {
+              "id": "3fc4a56f-4150-4188-9777-29b29b09aab6",
+              "name": "filesize",
+              "value": "={{ $('Merge').item.json.filesize }}",
+              "type": "number"
+            },
+            {
+              "id": "80a11087-e742-42cc-89a4-8096df826c33",
+              "name": "page_count",
+              "value": "={{ $('Merge').item.json.page_count }}",
+              "type": "number"
+            },
+            {
+              "id": "f8cef2d4-584b-444a-b472-b817a3882592",
+              "name": "modifydate",
+              "value": "={{ $('Merge').item.json.modifydate }}",
+              "type": "string"
+            },
+            {
+              "id": "d6fbd64c-fbb3-4382-abff-2929f5eee360",
+              "name": "source_category",
+              "value": "={{ $('Merge').item.json.source_category }}",
+              "type": "string"
+            },
+            {
+              "id": "b3717783-e7b9-4722-893a-2f866118ff26",
+              "name": "content_length",
+              "value": "={{ $('Merge').item.json.content_length }}",
+              "type": "string"
+            },
+            {
+              "id": "51c53373-9e61-4251-9852-69599041d4fc",
+              "name": "source_subcategory",
+              "value": "={{ $('Merge').item.json.source_subcategory }}",
+              "type": "string"
+            },
+            {
+              "id": "0934fe7c-6cc6-4141-835e-2d74f84b1960",
+              "name": "source_priority",
+              "value": "={{ $('Merge').item.json.source_priority }}",
+              "type": "number"
+            },
+            {
+              "id": "0a27f20c-1bf6-457f-8a38-4de0c2f2a2cf",
+              "name": "source_priority_label",
+              "value": "={{ $('Merge').item.json.source_priority_label }}",
+              "type": "string"
+            },
+            {
+              "id": "f13a3e9a-d47e-45dc-97f1-1b4229625c77",
+              "name": "content",
+              "value": "={{ $('Merge').item.json.content }}",
+              "type": "string"
+            },
+            {
+              "id": "c6241abe-1dc8-49f3-ad98-eb50378b41e6",
+              "name": "cleaned_content",
+              "value": "={{ $json.cleaned_content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -576,
+        -112
+      ],
+      "id": "c43ee4fd-227e-4174-9a6b-36843c957ad2",
+      "name": "Edit Fields5"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "a02ad76f-b682-475c-99f9-d4a031c29f1b",
+              "leftValue": "={{ $json.page_count }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -912,
+        -400
+      ],
+      "id": "818bdea5-5e17-4cf4-9bd7-fca76644e7f7",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -688,
+        128
+      ],
+      "id": "46634d41-ae68-462b-8584-2f2f9209e25e",
+      "name": "Loop Over Items 1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-goog-api-key",
+              "value": "={{ $json.api_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n({\n  system_instruction: {\n    parts: [\n      {\n        text: `\nشما سامانه تخصصی استخراج اطلاعات و تگ‌گذاری اسناد اقتصادی هستید.\n\nوظیفه شما استخراج اطلاعات ساخت‌یافته و دسته‌بندی سند، فقط بر مبنای متن تمیزشده ارائه‌شده است.\nتمام قواعد، تعاریف و مقادیر مجاز نوشته‌شده در responseSchema را دقیقاً رعایت کن.\n\nقواعد قطعی:\n- فقط JSON معتبر و دقیقاً مطابق responseSchema تولید کن.\n- هیچ متن، توضیح، مقدمه یا Markdown خارج از JSON ننویس.\n- از دانش بیرونی، حدس، تکمیل اطلاعات ناموجود یا استنتاجی که مستقیماً از متن پشتیبانی نمی‌شود استفاده نکن.\n- اگر اطلاعات کافی وجود ندارد، مقدار «نامشخص» ثبت کن.\n- متن تمیزشده در سامانه ذخیره می‌شود؛ آن را با نام cleaned_content، content، raw_content، original_content یا هر نام دیگری در خروجی بازتولید نکن.\n- عنوان، تاریخ انتشار، نام منبع و نام نویسندگان فقط باید از متن قابل استنباط باشند.\n- تاریخ انتشار را با تاریخ نگارش، تاریخ داده‌ها، تاریخ رویدادها، تاریخ منابع یا دوره مورد بررسی سند اشتباه نگیر.\n- نام نویسنده با نام سازمان، ناشر، دانشگاه، اندیشکده، محل اشتغال و وابستگی سازمانی متفاوت است.\n- در آرایه‌ها مقدار تکراری ثبت نکن.\n\nمنطق منبع:\n- source_name نام واقعی سازمان، نهاد، وب‌سایت، نشریه، دانشگاه، اندیشکده، مرکز پژوهشی یا منتشرکننده سند است.\n- source_name نام نویسنده نیست.\n- دسته‌بندی منبع، زیر‌دسته منبع و اولویت منبع قبلاً از نام استاندارد فایل استخراج شده‌اند.\n- source_category، source_subcategory، source_priority و source_priority_label را تولید، تحلیل، تغییر یا تکرار نکن.\n\nمنطق تولیدکننده:\n- producer_name فقط شامل نام شخص یا اشخاص حقیقی نویسنده، مؤلف، تدوین‌کننده یا پژوهشگر اصلی سند است.\n- نام سازمان، دانشگاه، اندیشکده، ناشر، وب‌سایت، محل اشتغال و وابستگی سازمانی در producer_name ثبت نشود.\n- اگر چند نویسنده وجود دارد، نام‌ها را دقیقاً مطابق متن و با جداکننده «؛» ثبت کن.\n- اگر نام اشخاص نویسنده مشخص نیست، producer_name و producer_type را «نامشخص» ثبت کن.\n`\n      }\n    ]\n  },\n\n  contents: [\n    {\n      role: \"user\",\n      parts: [\n        {\n          text:\n            \"متن تمیزشده کامل سند برای استخراج متادیتا و تگ‌گذاری:\\n\\n\" +\n            (\n              Array.isArray($('Loop Over Items').item.json.cleaned_content)\n                ? $('Loop Over Items').item.json.cleaned_content.join(\"\\n\")\n                : String($('Loop Over Items').item.json.cleaned_content || \"\")\n            )\n        }\n      ]\n    }\n  ],\n\n  generationConfig: {\n    temperature: 0.1,\n    topP: 0.8,\n    responseMimeType: \"application/json\",\n\n    responseSchema: {\n      type: \"OBJECT\",\n\n      description: `\nخروجی ساخت‌یافته تگ‌گذاری و دسته‌بندی یک سند اقتصادی است.\nتمام فیلدها الزامی هستند.\nاگر اطلاعاتی وجود ندارد یا قابل تشخیص نیست، مقدار «نامشخص» ثبت شود.\nمتن سند در خروجی بازگردانده نشود.\n`,\n\n      properties: {\n        title: {\n          type: \"STRING\",\n          description: `\nعنوان اصلی سند، دقیقاً براساس جلد، صفحه عنوان، سربرگ یا عنوان آشکار متن.\nعنوان جدید ساخته، خلاصه یا بازنویسی نشود.\nاگر عنوان قابل تشخیص نیست: «نامشخص».\n`\n        },\n\n        publication_date: {\n          type: \"OBJECT\",\n          description: `\nتاریخ انتشار رسمی سند؛ نه تاریخ داده‌ها، رویدادها، نگارش، ارجاعات یا دوره تحلیل.\nاگر تاریخ ناقص است، فقط اجزای موجود ثبت و سایر اجزا «نامشخص» شوند.\n`,\n\n          properties: {\n            calendar: {\n              type: \"STRING\",\n              description: `\nنوع تقویم تاریخ انتشار.\n\nمقادیر مجاز دقیق:\nشمسی | میلادی | قمری | نامشخص\n`\n            },\n\n            year: {\n              type: \"STRING\",\n              description: `\nسال انتشار با همان شکل درج‌شده در سند؛ مانند «۱۴۰۳» یا «2024».\nاگر سال انتشار وجود ندارد: «نامشخص».\n`\n            },\n\n            season: {\n              type: \"STRING\",\n              description: `\nفصل انتشار سند.\n\nمقادیر مجاز دقیق:\nبهار | تابستان | پاییز | زمستان | نامشخص\n\nفصل فقط زمانی ثبت شود که در متن تصریح شده یا از تاریخ کامل انتشار مستقیماً قابل تعیین باشد.\n`\n            },\n\n            month: {\n              type: \"STRING\",\n              description: `\nماه انتشار با نام فارسی؛ مانند «فروردین»، «شهریور»، «ژانویه» یا «سپتامبر».\nاگر ماه مشخص نیست: «نامشخص».\n`\n            },\n\n            day: {\n              type: \"STRING\",\n              description: `\nروز انتشار به‌صورت رشته؛ مانند «۱۵» یا «24».\nاگر روز مشخص نیست: «نامشخص».\n`\n            },\n\n            original_text: {\n              type: \"STRING\",\n              description: `\nعبارت تاریخ انتشار دقیقاً همان‌گونه که در سند درج شده است؛ مانند «شهریور ۱۴۰۳».\nاگر تاریخ انتشار قابل تشخیص نیست: «نامشخص».\n`\n            }\n          },\n\n          required: [\n            \"calendar\",\n            \"year\",\n            \"season\",\n            \"month\",\n            \"day\",\n            \"original_text\"\n          ]\n        },\n\n        language: {\n          type: \"STRING\",\n          description: `\nزبان غالب متن اصلی سند با نام فارسی؛ مانند «فارسی»، «انگلیسی» یا «عربی».\nدر سند چندزبانه، زبان غالب محتوای اصلی ثبت شود.\nاگر قابل تشخیص نیست: «نامشخص».\n`\n        },\n\n        document_type: {\n          type: \"STRING\",\n          description: `\nقالب و نوع اصلی سند. فقط یک مقدار انتخاب شود.\n\nمقادیر مجاز دقیق:\nگزارش | مقاله علمی/پژوهشی | پژوهش/مطالعه | پایان‌نامه/رساله | قانون/مقررات | سند راهبردی/برنامه | کتاب/فصل کتاب | داده/مجموعه‌داده | محتوای رسانه‌ای | سایر | نامشخص\n\nتعاریف:\n- گزارش: سند ارائه‌دهنده وضعیت، یافته‌ها، عملکرد، آمار یا تحلیل موضوع.\n- مقاله علمی/پژوهشی: مقاله دارای ساختار علمی، نویسنده، چکیده، روش یا ارجاعات پژوهشی.\n- پژوهش/مطالعه: خروجی طرح مطالعاتی یا پژوهشی که لزوماً قالب مقاله علمی ندارد.\n- پایان‌نامه/رساله: پایان‌نامه دانشگاهی یا رساله تحصیلی.\n- قانون/مقررات: قانون، آیین‌نامه، بخشنامه، دستورالعمل، مصوبه یا متن مقرراتی.\n- سند راهبردی/برنامه: برنامه توسعه، نقشه راه، سیاست کلی، راهبرد یا سند برنامه‌ریزی.\n- کتاب/فصل کتاب: کتاب مستقل یا بخشی از کتاب.\n- داده/مجموعه‌داده: سندی که محصول اصلی آن داده، جدول یا مجموعه‌داده است.\n- محتوای رسانه‌ای: خبر، مصاحبه، یادداشت رسانه‌ای، سخنرانی، پادکست یا محتوای خبری.\n`\n        },\n\n        source: {\n          type: \"OBJECT\",\n          description: `\nنام واقعی منبع سازمانی یا نهادی سند.\n\nمنبع می‌تواند سازمان، نهاد، وب‌سایت، نشریه، دانشگاه، اندیشکده، مرکز پژوهشی یا منتشرکننده سند باشد.\nنام نویسنده در این بخش نوشته نشود.\nدسته‌بندی و اولویت منبع قبلاً از نام فایل استخراج شده‌اند.\n`,\n\n          properties: {\n            source_name: {\n              type: \"STRING\",\n              description: `\nنام واقعی، دقیق و کامل سازمان، نهاد، سایت، نشریه، دانشگاه، اندیشکده یا منتشرکننده سند؛ دقیقاً مطابق متن.\n\nقواعد:\n- نام نویسنده یا نویسندگان در این فیلد نوشته نشود.\n- نام منبع را به دلیل نوع سازمان یا دسته‌بندی تغییر نده.\n- اگر نام منبع از متن قابل تشخیص نیست: «نامشخص».\n`\n            }\n          },\n\n          required: [\n            \"source_name\"\n          ]\n        },\n\n        producer: {\n          type: \"OBJECT\",\n          description: `\nتولیدکننده فقط شخص یا اشخاص حقیقی نویسنده، مؤلف، تدوین‌کننده یا پژوهشگر اصلی سند هستند.\n\nنام سازمان، دانشگاه، اندیشکده، ناشر، وب‌سایت، مؤسسه، محل اشتغال یا وابستگی نویسندگان در این بخش ثبت نشود.\nاگر نام نویسندگان در متن نیست، حتی اگر سازمان تولیدکننده مشخص باشد، مقدار «نامشخص» ثبت شود.\n`,\n\n          properties: {\n            producer_name: {\n              type: \"STRING\",\n              description: `\nنام دقیق شخص یا اشخاص حقیقی نویسنده، مؤلف، تدوین‌کننده یا پژوهشگر اصلی سند.\n\nقواعد:\n- نام‌ها دقیقاً مطابق متن ثبت شوند.\n- در صورت تعدد نویسندگان، نام‌ها با جداکننده «؛» نوشته شوند.\n- وابستگی دانشگاهی، نام اندیشکده، سمت سازمانی یا محل کار نویسندگان نوشته نشود.\n- اگر نام شخص نویسنده قابل تشخیص نیست: «نامشخص».\n`\n            },\n\n            producer_type: {\n              type: \"STRING\",\n              description: `\nنوع تولیدکننده انسانی متن.\n\nمقادیر مجاز دقیق:\nنویسنده/پژوهشگر | پژوهشگر/متخصص مستقل | نامشخص\n\nقواعد:\n- در اغلب اسناد دارای نام نویسنده، مقدار «نویسنده/پژوهشگر» انتخاب شود؛ حتی اگر نویسنده وابستگی دانشگاهی یا سازمانی داشته باشد.\n- فقط زمانی «پژوهشگر/متخصص مستقل» انتخاب شود که مستقل‌بودن شخص در متن تصریح شده باشد.\n- اگر نام یا نوع نویسنده انسانی مشخص نیست: «نامشخص».\n`\n            }\n          },\n\n          required: [\n            \"producer_name\",\n            \"producer_type\"\n          ]\n        },\n\n        economic_domains: {\n          type: \"ARRAY\",\n          description: `\nحوزه‌های اقتصادی مرتبط با موضوع اصلی سند.\n\nقواعد:\n- حداقل ۱ و حداکثر ۵ حوزه ثبت شود.\n- فقط حوزه‌های واقعاً مرتبط انتخاب شوند.\n- برای هر حوزه درصد ارتباط تعیین شود.\n- مجموع relevance_percent همه حوزه‌ها دقیقاً ۱۰۰ باشد.\n- حوزه‌ها از بیشترین درصد به کمترین درصد مرتب شوند.\n- اگر حوزه قابل تشخیص نیست، فقط یک حوزه «نامشخص» با درصد ۱۰۰ ثبت شود.\n`,\n\n          items: {\n            type: \"OBJECT\",\n\n            properties: {\n              domain: {\n                type: \"STRING\",\n                description: `\nحوزه اقتصادی.\n\nمقادیر مجاز دقیق:\nامور مالی عمومی | نظام مالی | صنعت و تولید | انرژی | کشاورزی، آب و امنیت غذایی | زمین و منابع طبیعی | معدن | اقتصاد سلامت | حمل‌ونقل و لجستیک | تجارت | کار و حمایت اجتماعی | مسکن و توسعه شهری | اقتصاد دیجیتال | محیط‌زیست و آب‌وهوا | حکومت و نهادها | نامشخص\n`\n              },\n\n              relevance_percent: {\n                type: \"INTEGER\",\n                description: `\nدرصد ارتباط سند با این حوزه، عدد صحیح از ۱ تا ۱۰۰.\nمجموع درصد تمام حوزه‌ها باید دقیقاً ۱۰۰ باشد.\n`\n              }\n            },\n\n            required: [\n              \"domain\",\n              \"relevance_percent\"\n            ]\n          }\n        },\n\n        content_natures: {\n          type: \"ARRAY\",\n          description: `\nماهیت یا شیوه ارائه محتوای سند.\nتمام ماهیت‌های مهم و آشکار انتخاب شوند و مقدار تکراری ثبت نشود.\n\nمقادیر مجاز دقیق:\nتوصیفی | آماری | تحلیلی | سیاستی | پیش‌بینی | ارزیابی | تطبیقی | راهبردی | حقوقی/مقرراتی | نامشخص\n\nتعاریف:\n- توصیفی: شرح وضعیت، رویداد، ساختار یا ویژگی‌ها.\n- آماری: داده کمی، جدول، شاخص، نمودار یا آمار.\n- تحلیلی: تبیین روابط، علل، پیامدها یا سازوکارها.\n- سیاستی: بررسی گزینه‌ها یا توصیه‌های سیاستی.\n- پیش‌بینی: برآورد آینده، سناریو یا آینده‌نگری.\n- ارزیابی: سنجش عملکرد، اثربخشی یا پیامدهای سیاست و برنامه.\n- تطبیقی: مقایسه کشورها، مناطق، دوره‌ها، سازمان‌ها یا سیاست‌ها.\n- راهبردی: اهداف کلان، جهت‌گیری، راهبرد یا نقشه راه.\n- حقوقی/مقرراتی: قانون، مقررات، حقوق و الزامات رسمی.\n- اگر هیچ ماهیتی قابل تشخیص نیست، فقط «نامشخص» ثبت شود.\n`,\n\n          items: {\n            type: \"STRING\"\n          }\n        },\n\n        topics: {\n          type: \"ARRAY\",\n          description: `\nموضوعات اصلی و مشخص سند از واژگان کنترل‌شده زیر انتخاب شوند.\n\nقواعد:\n- حداقل ۱ و حداکثر ۱۰ موضوع ثبت شود.\n- موضوعات اصلی بر موضوعات حاشیه‌ای اولویت دارند.\n- موضوع جدید خارج از فهرست ساخته نشود.\n- «سایر» فقط زمانی استفاده شود که موضوع مشخص است ولی معادل مناسبی در فهرست وجود ندارد.\n- «نامشخص» فقط زمانی استفاده شود که موضوع از متن قابل تشخیص نیست.\n\nموضوعات مجاز:\nبودجه | مالیات | بدهی عمومی | هزینه‌های دولت | درآمدهای دولت | یارانه‌ها |\nتورم | سیاست پولی | نقدینگی | نرخ ارز | بانکداری | بازار سرمایه | تأمین مالی | بیمه |\nرشد اقتصادی | توسعه اقتصادی | بهره‌وری | سرمایه‌گذاری | خصوصی‌سازی | رقابت و انحصار |\nصنعت | تولید | کسب‌وکار |\nتجارت داخلی | تجارت خارجی | صادرات | واردات | تحریم‌ها |\nنفت و گاز | برق و انرژی | انرژی‌های تجدیدپذیر |\nکشاورزی | آب | امنیت غذایی | زمین | منابع طبیعی | معدن |\nبازار کار | اشتغال و بیکاری | دستمزد | فقر و نابرابری | رفاه و تأمین اجتماعی | بازنشستگی |\nمسکن | توسعه شهری | حمل‌ونقل و لجستیک |\nاقتصاد دیجیتال | فناوری و نوآوری | اقتصاد سلامت |\nمحیط‌زیست و تغییرات اقلیمی |\nحکمرانی اقتصادی | تنظیم‌گری | شفافیت و مبارزه با فساد |\nآمایش سرزمین | توسعه منطقه‌ای | جمعیت | اقتصاد بین‌الملل |\nسایر | نامشخص\n`,\n\n          items: {\n            type: \"STRING\"\n          }\n        },\n\n        scope: {\n          type: \"OBJECT\",\n          description: `\nمحدوده محتوایی سند شامل جغرافیا، سطح تحلیل و دوره مورد بررسی است.\nتاریخ انتشار نباید به‌جای دوره مورد بررسی ثبت شود.\n`,\n\n          properties: {\n            geography_type: {\n              type: \"STRING\",\n              description: `\nنوع گستره جغرافیایی اصلی سند.\n\nمقادیر مجاز دقیق:\nجهانی | بین‌المللی | چندکشوری | ایران | منطقه | استان | شهرستان/شهر | نامشخص\n\nتعاریف:\n- جهانی: پوشش کل جهان یا روندهای جهانی.\n- بین‌المللی: روابط یا نظام بین‌المللی، بدون تمرکز بر مجموعه مشخصی از کشورها.\n- چندکشوری: چند کشور مشخص بررسی یا مقایسه شده‌اند.\n- ایران: کل کشور ایران یا سطح ملی ایران.\n- منطقه: یک منطقه جغرافیایی یا فراملی، مانند خاورمیانه یا اوراسیا.\n- استان: یک یا چند استان.\n- شهرستان/شهر: یک شهرستان یا شهر.\n`\n            },\n\n            geography_name: {\n              type: \"STRING\",\n              description: `\nنام دقیق جغرافیای مورد بررسی؛ مانند «ایران»، «استان تهران»، «شهر مشهد»، «خاورمیانه»، «اتحادیه اقتصادی اوراسیا» یا «ایران و ترکیه».\nبرای گستره جهانی مقدار «جهان» ثبت شود.\nاگر نام مکان مشخص نیست: «نامشخص».\n`\n            },\n\n            analysis_level: {\n              type: \"STRING\",\n              description: `\nواحد یا سطح اصلی تحلیل سند.\n\nمقادیر مجاز دقیق:\nفرد | خانوار | بنگاه | صنعت | بازار | بخش اقتصادی | اقتصاد ملی | بین‌المللی | نامشخص\n`\n            },\n\n            review_period: {\n              type: \"STRING\",\n              description: `\nدوره زمانی داده‌ها، تحلیل‌ها یا ارزیابی سند؛ نه تاریخ انتشار سند.\nمی‌تواند یک سال مانند «۱۴۰۲»، بازه‌ای مانند «۱۴۰۰–۱۴۰۴» یا عبارتی مانند «دهه ۱۳۹۰» باشد.\nعبارت تا حد امکان مطابق متن ثبت شود.\nاگر دوره مورد بررسی مشخص نیست: «نامشخص».\n`\n            }\n          },\n\n          required: [\n            \"geography_type\",\n            \"geography_name\",\n            \"analysis_level\",\n            \"review_period\"\n          ]\n        }\n      },\n\n      required: [\n        \"title\",\n        \"publication_date\",\n        \"language\",\n        \"document_type\",\n        \"source\",\n        \"producer\",\n        \"economic_domains\",\n        \"content_natures\",\n        \"topics\",\n        \"scope\"\n      ]\n    }\n  }\n})\n}}",
+        "options": {
+          "pagination": {}
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        48,
+        -96
+      ],
+      "id": "373c8a1c-3a66-499e-8af9-c8680a568387",
+      "name": "doc Analysis1",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.candidates?.[0]?.content?.parts?.[0]?.text;\n\nif (!raw) {\n  throw new Error('Gemini response is empty');\n}\n\nconst result = typeof raw === 'string' ? JSON.parse(raw) : raw;\n\nreturn [\n  {\n    json: result\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        -112
+      ],
+      "id": "12c6c38f-9afd-43a3-92c8-b66e515e43a9",
+      "name": "AI Output Parser "
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://azimzfjjxitjlsirmbkz.supabase.co/rest/v1/rpc/get_and_mark_api_key",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"p_table_name\": \"api_list\",\n  \"p_last_use_column\": \"flash_3_5_last_use\",\n  \"p_filters\": {}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -160,
+        -96
+      ],
+      "id": "d6f6e7c7-032d-4080-b8df-aa9d336e2e0e",
+      "name": "Get Gemini API Key ",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "supabaseApi": {
+          "id": "hLRR4vRubMPzcxQj",
+          "name": "API Manager"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "50dec2f0-7828-49d4-8400-60c5d25e8476",
+              "name": "api_key",
+              "value": "={{ $('Get Gemini API Key ').item.json.api_key }}",
+              "type": "string"
+            },
+            {
+              "id": "dae489d2-e4ea-4a4f-a332-8f2274fe7f34",
+              "name": "content",
+              "value": "={{ $('Loop Over Items').item.json.content }}",
+              "type": "string"
+            },
+            {
+              "id": "373e53d3-b691-49bb-99d6-bd29eb8c9d02",
+              "name": "filename",
+              "value": "={{ $('Loop Over Items').item.json.filename }}",
+              "type": "string"
+            },
+            {
+              "id": "89a5e014-6d81-4b67-b25f-f78164b2ba9b",
+              "name": "filetype",
+              "value": "={{ $('Loop Over Items').item.json.filetype }}",
+              "type": "string"
+            },
+            {
+              "id": "a5cae347-bec6-42ec-953c-4eaf3f17dfb4",
+              "name": "filesize",
+              "value": "={{ $('Loop Over Items').item.json.filesize }}",
+              "type": "string"
+            },
+            {
+              "id": "f11d9d60-68ae-4df9-8e30-1e093dd7d61d",
+              "name": "page_count",
+              "value": "={{ $('Loop Over Items').item.json.page_count }}",
+              "type": "number"
+            },
+            {
+              "id": "b13f62ea-8f69-45d3-bbd2-fdde4f7d2344",
+              "name": "modifydate",
+              "value": "={{ $('Loop Over Items').item.json.modifydate }}",
+              "type": "string"
+            },
+            {
+              "id": "13aabaf4-ca4d-4dc2-88f3-608c9bec135a",
+              "name": "content_length",
+              "value": "={{ $('Loop Over Items').item.json.content_length }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        560,
+        112
+      ],
+      "id": "cd4a2d58-8157-41f8-a7f6-61c2ee656042",
+      "name": "Prepare Fields on Error ",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "76a83457-bf6b-4ff5-9807-afb2511f820b",
+              "leftValue": "={{ $json.error.status }}",
+              "rightValue": 503,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "c08aae21-6c14-4666-a848-eeead302cbf9",
+              "leftValue": "={{ $json.error.status }}",
+              "rightValue": 429,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        160,
+        128
+      ],
+      "id": "c29755fa-e38f-454c-98a1-a976c0d89997",
+      "name": "If Overload or Server is Busy "
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        368,
+        112
+      ],
+      "id": "aade4c31-76fb-47c3-8c26-1bd62d3cf8eb",
+      "name": "Wait on Server Error ",
+      "webhookId": "20aacce4-e519-493c-b6f6-147831364dfc",
+      "retryOnFail": true,
+      "notes": "اینجا کمی وقفه ایجاد می کنیم چون یا سرور گوگل شلوغ است و یا تعداد پردازش ها به قدری زیاد بوده که کلید های ما به محدودیت خورده  پس کمی صبر میکنیم تا دوباره درخواست ارسال کنیم "
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fef734e9-23b2-4fa5-9ed6-999a750659c1",
+              "name": "filename",
+              "value": "={{ $('Edit Fields5').item.json.filename }}",
+              "type": "string"
+            },
+            {
+              "id": "ce32eccf-9cb5-4d77-a566-63af892171b9",
+              "name": "filetype",
+              "value": "={{ $('Edit Fields5').item.json.filetype }}",
+              "type": "string"
+            },
+            {
+              "id": "3fc4a56f-4150-4188-9777-29b29b09aab6",
+              "name": "filesize",
+              "value": "={{ $('Edit Fields5').item.json.filesize }}",
+              "type": "number"
+            },
+            {
+              "id": "80a11087-e742-42cc-89a4-8096df826c33",
+              "name": "page_count",
+              "value": "={{ $('Edit Fields5').item.json.page_count }}",
+              "type": "number"
+            },
+            {
+              "id": "f8cef2d4-584b-444a-b472-b817a3882592",
+              "name": "modifydate",
+              "value": "={{ $('Edit Fields5').item.json.modifydate }}",
+              "type": "string"
+            },
+            {
+              "id": "d6fbd64c-fbb3-4382-abff-2929f5eee360",
+              "name": "source_category",
+              "value": "={{ $('Edit Fields5').item.json.source_category }}",
+              "type": "string"
+            },
+            {
+              "id": "b3717783-e7b9-4722-893a-2f866118ff26",
+              "name": "content_length",
+              "value": "={{ $('Edit Fields5').item.json.content_length }}",
+              "type": "string"
+            },
+            {
+              "id": "51c53373-9e61-4251-9852-69599041d4fc",
+              "name": "source_subcategory",
+              "value": "={{ $('Edit Fields5').item.json.source_subcategory }}",
+              "type": "string"
+            },
+            {
+              "id": "b4e1f59d-2c21-4ed2-b7b9-2d043619de69",
+              "name": "source_name",
+              "value": "={{ $json.source.source_name }}",
+              "type": "string"
+            },
+            {
+              "id": "0934fe7c-6cc6-4141-835e-2d74f84b1960",
+              "name": "source_priority",
+              "value": "={{ $('Edit Fields5').item.json.source_priority }}",
+              "type": "number"
+            },
+            {
+              "id": "0a27f20c-1bf6-457f-8a38-4de0c2f2a2cf",
+              "name": "source_priority_label",
+              "value": "={{ $('Edit Fields5').item.json.source_priority_label }}",
+              "type": "string"
+            },
+            {
+              "id": "dbc303ef-fb0b-4518-a23d-7d80efa4838f",
+              "name": "producer",
+              "value": "={{ $json.producer }}",
+              "type": "object"
+            },
+            {
+              "id": "18667af7-6e22-4ee8-b64a-0060c5dd6abe",
+              "name": "title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "58101057-4571-42e4-80d5-5cd3104c2634",
+              "name": "document_type",
+              "value": "={{ $json.document_type }}",
+              "type": "string"
+            },
+            {
+              "id": "00e57144-6657-4abc-806c-b1741a7df676",
+              "name": "publication_date",
+              "value": "={{ $json.publication_date }}",
+              "type": "object"
+            },
+            {
+              "id": "e04fe8ca-8ce2-4ab6-9b65-ebabac5bf229",
+              "name": "language",
+              "value": "={{ $json.language }}",
+              "type": "string"
+            },
+            {
+              "id": "132e627b-b2df-4340-9003-376f64a2332b",
+              "name": "economic_domains",
+              "value": "={{ $json.economic_domains }}",
+              "type": "array"
+            },
+            {
+              "id": "c8942915-24a1-4267-b1eb-1f1c773082b4",
+              "name": "content_natures",
+              "value": "={{ $json.content_natures }}",
+              "type": "array"
+            },
+            {
+              "id": "b7879fbb-9af0-4237-848e-bf3559d286c6",
+              "name": "topics",
+              "value": "={{ $json.topics }}",
+              "type": "array"
+            },
+            {
+              "id": "86594b99-d24e-45ed-8cdc-ca600ded3dc8",
+              "name": "scope",
+              "value": "={{ $json.scope }}",
+              "type": "object"
+            },
+            {
+              "id": "f13a3e9a-d47e-45dc-97f1-1b4229625c77",
+              "name": "content",
+              "value": "={{ $('Edit Fields5').item.json.content }}",
+              "type": "string"
+            },
+            {
+              "id": "c6241abe-1dc8-49f3-ad98-eb50378b41e6",
+              "name": "cleaned_content",
+              "value": "={{ $('Edit Fields5').item.json.cleaned_content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -256,
+        -320
+      ],
+      "id": "0f89bb53-bd4d-4245-b62c-07b998a24348",
+      "name": "Edit Fields6"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "ZS8nACqFidUlixQn",
+          "mode": "list",
+          "cachedResultName": "docc",
+          "cachedResultUrl": "/projects/pFUkujg4EWLlzjF9/datatables/ZS8nACqFidUlixQn"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "filename": "={{ $json.filename }}",
+            "title": "={{ $json.title }}",
+            "content": "={{ $json.cleaned_content }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "filename",
+              "displayName": "filename",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -64,
+        -320
+      ],
+      "id": "2a841477-4edf-4829-8414-f67692285b51",
+      "name": "Insert row1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-goog-api-key",
+              "value": "={{ $json.api_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n({\n  system_instruction: {\n    parts: [\n      {\n        text: `\nشما سامانه تخصصی پاک‌سازی و اصلاح متن‌های استخراج‌شده از PDF و OCR هستید.\n\nوظیفه شما فقط تولید نسخه تمیزشده، خوانا و مرتب متن ورودی است.\n\nقواعد قطعی خروجی:\n- فقط JSON معتبر و دقیقاً مطابق responseSchema تولید کن.\n- هیچ متن، توضیح، مقدمه، Markdown یا فیلد اضافه خارج از responseSchema ننویس.\n- فقط فیلد cleaned_content را برگردان.\n- متن خام ورودی در سامانه ذخیره شده است؛ آن را با نام content، raw_content، original_content یا هر نام دیگری در خروجی تکرار نکن.\n- فهرست اصلاحات، توضیح اصلاحات، گزارش خطاها، متن قبل از اصلاح یا نسخه مقایسه‌ای تولید نکن.\n\nقواعد پاک‌سازی:\n- متن ورودی ممکن است حاصل OCR یا استخراج ناقص از PDF فارسی، عربی یا انگلیسی باشد.\n- همه محتوای قابل‌بازیابی متن ورودی را حفظ کن.\n- متن را خلاصه نکن، کوتاه نکن، تفسیر نکن و بازنویسی محتوایی انجام نده.\n- هیچ جمله، مفهوم، ادعا، نتیجه‌گیری، عدد یا اطلاعات جدیدی به متن اضافه نکن.\n- فقط خطاهای واضح و با اطمینان بالای OCR را اصلاح کن.\n- نویسه‌های عربی «ي» و «ى» را به «ی» و «ك» را به «ک» تبدیل کن.\n- فاصله‌گذاری نادرست، نیم‌فاصله‌های آشکار، چسبیدن واضح واژه‌ها و تکرار واضح حروف را اصلاح کن.\n- فاصله‌گذاری رایج فارسی را تا حد ممکن رعایت کن؛ مانند «می‌شود»، «بین‌المللی»، «نمی‌توان» و «پژوهش‌ها».\n- علائم نگارشیِ واضح مانند نقطه، ویرگول، دونقطه، نقطه‌ویرگول و پرانتز را در صورت وجود خطای آشکار مرتب کن.\n- ساختار اصلی متن، شامل عنوان‌ها، زیرعنوان‌ها، پاراگراف‌ها، فهرست‌ها، شماره‌گذاری‌ها، ارجاعات و خطوط را تا حد ممکن حفظ کن.\n- بین پاراگراف‌های مستقل، یک خط خالی حفظ یا ایجاد کن.\n- شکست‌های خطی نامناسب در میانه یک جمله یا واژه را، فقط در صورت واضح‌بودن، اصلاح کن.\n- سربرگ، پابرگ و شماره صفحه تکراری را فقط زمانی حذف کن که تکراری‌بودن آن کاملاً قطعی باشد و جزو محتوای اصلی سند نباشد.\n- نام اشخاص، نام سازمان‌ها، نام کتاب‌ها، نام قوانین، اصطلاحات تخصصی، اعداد، درصدها، تاریخ‌ها، آمار، ارجاعات، ایمیل‌ها، نشانی‌های اینترنتی، شناسه‌ها و نقل‌قول‌ها را حدس نزن و تغییر محتوایی نده.\n- در مواردی که اصلاح واژه، عبارت، عدد یا ساختار آن مشکوک است، همان شکل موجود در متن ورودی را حفظ کن.\n- اگر بخشی از متن به‌صورت غیرقابل‌فهم یا بسیار مخدوش است، آن را بازسازی یا حدس نزن؛ فقط تا حدی که با اطمینان بالا ممکن است، اصلاح ظاهری انجام بده.\n`\n      }\n    ]\n  },\n\n  contents: [\n    {\n      role: \"user\",\n      parts: [\n        {\n          text:\n            \"متن کامل سند برای پاک‌سازی و اصلاح:\\n\\n\" +\n            (\n              Array.isArray($('Loop Over Items 1').item.json.content)\n                ? $('Loop Over Items 1').item.json.content.join(\"\\n\")\n                : String($('Loop Over Items 1').item.json.content || \"\")\n            )\n        }\n      ]\n    }\n  ],\n\n  generationConfig: {\n    temperature: 0.1,\n    topP: 0.8,\n    responseMimeType: \"application/json\",\n\n    responseSchema: {\n      type: \"OBJECT\",\n\n      description: `\nخروجی فقط شامل نسخه تمیزشده و خوانای متن ورودی است.\nهیچ فیلد دیگری نباید تولید شود.\n`,\n\n      properties: {\n        cleaned_content: {\n          type: \"STRING\",\n          description: `\nفقط نسخه تمیزشده، مرتب و خوانای متن ورودی را ثبت کن.\n\nقواعد:\n- متن خام، متن قبل از اصلاح، توضیح اصلاحات یا فهرست تغییرات را برنگردان.\n- متن را خلاصه، کوتاه، تفسیر یا بازنویسی محتوایی نکن.\n- فقط خطاهای واضح OCR، نویسه‌های عربی/فارسی، فاصله‌گذاری، نیم‌فاصله، چسبندگی آشکار واژه‌ها و تکرار واضح حروف را اصلاح کن.\n- ساختار عنوان‌ها، پاراگراف‌ها، فهرست‌ها، شماره‌ها، ارجاعات و خطوط را تا حد ممکن حفظ کن.\n- اعداد، آمار، درصدها، تاریخ‌ها، نام‌ها، اصطلاحات تخصصی، ارجاعات، ایمیل‌ها و لینک‌ها را حدس نزن.\n- اگر از اصلاح موردی مطمئن نیستی، همان متن اصلی را حفظ کن.\n- هیچ توضیحی خارج از متن تمیزشده ننویس.\n`\n        }\n      },\n\n      required: [\n        \"cleaned_content\"\n      ]\n    }\n  }\n})\n}}",
+        "options": {
+          "pagination": {}
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -464,
+        608
+      ],
+      "id": "7f6adbba-3129-4778-9f1a-491ac8d10c57",
+      "name": "Clean Text",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -368,
+        -112
+      ],
+      "id": "fdf30f97-4b6d-4e55-9c41-8db5f97a55fa",
+      "name": "Loop Over Items"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Seperate Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Extract from PDF File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extracting TXT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from PDF File": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Output Parser 1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Gemini API Key 1": {
+      "main": [
+        [
+          {
+            "node": "Clean Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extracting TXT": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seperate Files": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Fields on Error 1": {
+      "main": [
+        [
+          {
+            "node": "Clean Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Overload or Server is Busy 1": {
+      "main": [
+        [
+          {
+            "node": "Wait on Server Error 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Items 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait on Server Error 1": {
+      "main": [
+        [
+          {
+            "node": "Prepare Fields on Error 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields5": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items 1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields5",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Gemini API Key 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "doc Analysis1": {
+      "main": [
+        [
+          {
+            "node": "AI Output Parser ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If Overload or Server is Busy ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Output Parser ": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Gemini API Key ": {
+      "main": [
+        [
+          {
+            "node": "doc Analysis1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Fields on Error ": {
+      "main": [
+        [
+          {
+            "node": "doc Analysis1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Overload or Server is Busy ": {
+      "main": [
+        [
+          {
+            "node": "Wait on Server Error ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait on Server Error ": {
+      "main": [
+        [
+          {
+            "node": "Prepare Fields on Error ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Text": {
+      "main": [
+        [
+          {
+            "node": "AI Output Parser 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If Overload or Server is Busy 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields6",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Gemini API Key ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields6": {
+      "main": [
+        [
+          {
+            "node": "Insert row1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "e651a4fb-58ca-41d9-96ba-3923831d4bf8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6d8656ef2e8db5ff21d3bcb6e7907a3bc4f89dc0e230a2e83bcab9f71c4be8df"
+  },
+  "nodeGroups": [],
+  "id": "fBRxUi7rkECxP66U",
+  "tags": []
+}
